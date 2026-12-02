@@ -6,33 +6,50 @@ test.beforeEach(async ({ page }) => {
 
 test('keeps the roadmap primary and exposes readiness immediately', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Mission Enablement', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '5 items require resolution' })).toBeVisible()
+  await expect(page.getByText('5 items to resolve before publishing')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Filter roadmap items' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Roadmap editor' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Publish version' })).toBeDisabled()
-  await expect(page.getByText('5 decisions required before publishing')).toBeVisible()
+  await expect(page.getByText('Resolve 5 items and add a change note to publish.')).toBeVisible()
 
   const editorWidth = await page.getByRole('region', { name: 'Roadmap editor' }).evaluate((element) => element.getBoundingClientRect().width)
-  const agentWidth = await page.getByRole('complementary', { name: 'Agent review summary' }).evaluate((element) => element.getBoundingClientRect().width)
-  expect(editorWidth).toBeGreaterThan(agentWidth)
+  const railWidth = await page.getByRole('complementary', { name: 'Review and publish' }).evaluate((element) => element.getBoundingClientRect().width)
+  expect(editorWidth).toBeGreaterThan(railWidth * 2)
 })
 
-test('collapses and expands agent review while preserving permission gating', async ({ page }) => {
-  await expect(page.getByRole('complementary', { name: 'Agent review panel' })).toBeVisible()
+test('board cards share one row height across horizons', async ({ page }) => {
+  const boxes = await page.locator('.roadmap-field').evaluateAll((elements) => elements.map((element) => {
+    const rect = element.getBoundingClientRect()
+    return { horizon: element.getAttribute('data-horizon'), top: Math.round(rect.top), height: Math.round(rect.height) }
+  }))
+  expect(boxes).toHaveLength(9)
+  const heights = new Set(boxes.map((box) => box.height))
+  expect(heights.size).toBe(1)
+  for (let row = 0; row < 3; row++) {
+    const tops = new Set(boxes.slice(row * 3, row * 3 + 3).map((box) => box.top))
+    expect(tops.size).toBe(1)
+  }
+  const overflowing = await page.locator('.roadmap-field').evaluateAll((elements) => elements.filter((element) => element.scrollHeight > element.clientHeight + 1).length)
+  expect(overflowing).toBe(0)
+})
+
+test('collapses and expands the review panel while preserving permission gating', async ({ page }) => {
+  await page.getByRole('tab', { name: /Agent review/ }).click()
   await expect(page.getByRole('button', { name: 'Apply to draft' })).toBeDisabled()
   await page.getByRole('checkbox', { name: /allow agent changes/i }).check()
   await expect(page.getByRole('button', { name: 'Apply to draft' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Close agent review' }).click()
-  await expect(page.getByRole('complementary', { name: 'Agent review summary' })).toBeVisible()
-  await page.getByRole('button', { name: 'Open review' }).click()
-  await expect(page.getByRole('complementary', { name: 'Agent review panel' })).toBeVisible()
+  await page.getByRole('button', { name: 'Collapse review panel' }).click()
+  await expect(page.getByRole('complementary', { name: 'Review and publish (collapsed)' })).toBeVisible()
+  await page.getByRole('button', { name: /Open review panel/ }).click()
+  await expect(page.getByRole('complementary', { name: 'Review and publish' })).toBeVisible()
 })
 
 test('filters actionable roadmap items', async ({ page }) => {
-  await page.getByRole('button', { name: /Missing input/ }).click()
-  await expect(page.getByRole('button', { name: 'Edit Next Metric' })).toBeVisible()
-  await expect(page.locator('.metric-grid').getByText('Missing input')).toHaveCount(3)
-  await expect(page.getByText('No missing input items in Now.')).toBeVisible()
-  await expect(page.getByText('Give unit leaders a current, trusted delivery picture.')).toHaveCount(0)
+  await page.getByRole('button', { name: /^Missing input/ }).click()
+  await expect(page.getByText('Showing 1 of 9 · others dimmed')).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Next Metric' })).not.toHaveAttribute('data-dimmed')
+  await expect(page.getByRole('article', { name: 'Now Desired outcome' })).toHaveAttribute('data-dimmed', 'true')
+  await expect(page.locator('.metric-grid .missing-value')).toHaveCount(4)
 })
 
 test('edits and saves a field with Edited provenance', async ({ page }) => {
@@ -42,12 +59,16 @@ test('edits and saves a field with Edited provenance', async ({ page }) => {
   await editor.fill('Leaders make decisions from one current delivery view.')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Leaders make decisions from one current delivery view.')).toBeVisible()
-  await expect(page.locator('.horizon-column').filter({ has: page.getByRole('heading', { name: 'Now' }) }).getByText('Edited')).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Now Desired outcome' }).getByText('Edited')).toBeVisible()
 })
 
 test('required metadata meets minimum type sizes and focus is visible', async ({ page }) => {
-  const sizes = await page.locator('.status-badge, .provenance, .horizon-title span').evaluateAll((elements) => elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize)))
+  const sizes = await page.locator('.status-badge, .provenance, .horizon-count, .ready-state, .filter-row button span').evaluateAll((elements) => elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize)))
+  expect(sizes.length).toBeGreaterThan(0)
   expect(sizes.every((size) => size >= 12)).toBe(true)
+
+  const editable = await page.locator('.field-value').evaluateAll((elements) => elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize)))
+  expect(editable.every((size) => size >= 15)).toBe(true)
 
   await page.keyboard.press('Tab')
   const outline = await page.locator(':focus').evaluate((element) => getComputedStyle(element).outlineStyle)
@@ -58,12 +79,13 @@ test('light and dark modes use intentional contrasting status tokens', async ({ 
   for (const mode of ['light', 'dark']) {
     if (mode === 'dark') await page.getByRole('button', { name: 'Switch to dark mode' }).click()
     const colors = await page.locator('.app-shell').evaluate(() => {
-      const status = getComputedStyle(document.querySelector('.status-badge')!)
+      const decision = getComputedStyle(document.querySelector('.status-badge.needs-decision')!)
       const missing = getComputedStyle(document.querySelector('.missing-value')!)
-      return { status: status.color, statusBackground: status.backgroundColor, missing: missing.color }
+      const suggestion = getComputedStyle(document.querySelector('.status-badge.agent-suggestion')!)
+      return { decision: decision.color, decisionBackground: decision.backgroundColor, missing: missing.color, suggestion: suggestion.color }
     })
-    expect(colors.status).not.toBe(colors.statusBackground)
-    expect(colors.missing).not.toBe(colors.status)
+    expect(colors.decision).not.toBe(colors.decisionBackground)
+    expect(new Set([colors.decision, colors.missing, colors.suggestion]).size).toBe(3)
   }
 })
 
@@ -71,7 +93,7 @@ test('comparison prototypes preserve the shared workspace behavior', async ({ pa
   for (const prototype of ['Linear', 'Material 3', 'Astryx']) {
     await page.getByRole('button', { name: prototype, exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Mission Enablement', level: 1 })).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Agent review panel' })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Review and publish' })).toBeVisible()
   }
 })
 
@@ -88,13 +110,13 @@ test('Linear dark workspace visual regression', async ({ page }, testInfo) => {
 
 test('agent review visual regression', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Required at desktop width')
-  await page.getByRole('button', { name: 'Open review' }).click()
+  await page.getByRole('tab', { name: /Agent review/ }).click()
   await expect(page).toHaveScreenshot('agent-review-open.png', { fullPage: true })
 })
 
 test('filtered roadmap visual regression', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Required at desktop width')
-  await page.getByRole('button', { name: /Missing input/ }).click()
+  await page.getByRole('button', { name: /^Missing input/ }).click()
   await expect(page).toHaveScreenshot('roadmap-filtered.png', { fullPage: true })
 })
 
