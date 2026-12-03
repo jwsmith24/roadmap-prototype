@@ -1,118 +1,13 @@
 {
   "$schema": "https://app.kilo.ai/config.json",
-  // "reasoning_display": "expanded",
   "terminal_command_display": "expanded",
   "mcp": {
     "gitlab": {
       "type": "remote",
       "url": "https://code.cdso.army.mil/api/v4/mcp",
       "enabled": true
-    },
-    "gitlab-tak": {
-      "type": "remote",
-      "url": "https://git.tak.gov/api/v4/mcp",
-      "enabled": true
     }
   },
-  "permission": {
-    "read": {
-      "*": "allow",
-      "*.env": "ask",
-      "*.env.*": "ask",
-      "*.env.example": "allow"
-    },
-    "edit": {
-      "*": "allow"
-    },
-    "glob": "allow",
-    "grep": "allow",
-    "list": "allow",
-    "bash": {
-      "*": "ask",
-      "cat *": "allow",
-      "head *": "allow",
-      "tail *": "allow",
-      "less *": "allow",
-      "ls *": "allow",
-      "tree *": "allow",
-      "pwd *": "allow",
-      "echo *": "allow",
-      "wc *": "allow",
-      "which *": "allow",
-      "type *": "allow",
-      "file *": "allow",
-      "diff *": "allow",
-      "du *": "allow",
-      "df *": "allow",
-      "date *": "allow",
-      "uname *": "allow",
-      "whoami *": "allow",
-      "printenv *": "allow",
-      "man *": "allow",
-      "grep *": "allow",
-      "rg *": "allow",
-      "ag *": "allow",
-      "uniq *": "allow",
-      "cut *": "allow",
-      "tr *": "allow",
-      "jq *": "allow",
-      "*>*": "ask",
-      "node *": "allow",
-      "gofmt *": "allow",
-      "go test *": "allow",
-      "git diff *": "allow",
-      "git status *": "allow",
-      "go vet *": "allow",
-      "git log *": "allow",
-      "git show *": "allow",
-      "git rev-parse *": "allow",
-      "git check-ignore *": "allow",
-      "go run *": "allow",
-      "git ls-files *": "allow",
-      "cmp *": "allow",
-      "printf *": "allow",
-      "test *": "allow",
-      "true *": "allow",
-      "git hash-object *": "allow",
-      "go build *": "allow",
-      "git ls-tree *": "allow",
-      "go version *": "allow",
-      "xmllint *": "allow",
-      "python3 *": "allow",
-      ".venv/bin/pytest *": "allow",
-      "npm run build *": "allow",
-      "npm test *": "allow",
-      "npm audit *": "allow",
-      ".venv/bin/python *": "allow",
-      "../.venv/bin/alembic *": "allow",
-      ".venv/bin/alembic *": "allow",
-      "npm --prefix *": "allow",
-      ".venv/bin/pip *": "allow",
-      "pytest *": "allow",
-      "git worktree *": "allow",
-      "sort *": "allow",
-      "git branch *": "allow",
-      "npx *": "allow",
-      "python -c *": "allow",
-      "npm exec -- *": "allow",
-      "../.venv/bin/python *": "allow",
-      "exit *": "allow",
-      "shasum *": "allow",
-      "npm exec playwright *": "allow",
-      "git config --show-origin *": "allow"
-    },
-    "external_directory": {
-      "*": "ask",
-      "/tmp/*": "allow",
-      "/Users/j2473393/tempo/*": "allow"
-    },
-    "question": "allow",
-    "webfetch": "allow",
-    "websearch": "allow",
-    "doom_loop": "ask",
-    "codesearch": "allow"
-  },
-  "disabled_providers": [],
   "provider": {
     "vantage": {
       "name": "vantage",
@@ -124,31 +19,28 @@
         "gpt-5.6-luna": {
           "name": "gpt-5.6-luna",
           "reasoning": true,
+          "attachment": true,
           "modalities": {
-            "input": [
-              "text",
-              "image"
-            ]
+            "input": ["text", "image"],
+            "output": ["text"]
           }
         },
         "gpt-5.6-sol": {
           "name": "gpt-5.6-sol",
           "reasoning": true,
+          "attachment": true,
           "modalities": {
-            "input": [
-              "text",
-              "image"
-            ]
+            "input": ["text", "image"],
+            "output": ["text"]
           }
         },
         "gpt-5.6-terra": {
           "name": "gpt-5.6-terra",
           "reasoning": true,
+          "attachment": true,
           "modalities": {
-            "input": [
-              "text",
-              "image"
-            ]
+            "input": ["text", "image"],
+            "output": ["text"]
           }
         },
         "gemini-4-argon": {
@@ -159,16 +51,8 @@
           "temperature": false,
           "attachment": true,
           "modalities": {
-            "input": [
-              "text",
-              "image",
-              "video",
-              "audio",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
+            "input": ["text", "image", "video", "audio", "pdf"],
+            "output": ["text"]
           },
           "limit": {
             "context": 1048576,
@@ -182,12 +66,81 @@
   },
   "model": "vantage/gpt-5.6-sol",
   "small_model": "vantage/gpt-5.6-luna",
-  "agent": {
-    "plan": {},
-    "debug": {},
-    "orchestrator": {},
-    "ask": {},
-    "code": {}
+  "subagent_model": "vantage/gpt-5.6-terra",
+  // Kilo applies the last matching rule: keep "*" first, exceptions after.
+  "permission": {
+    "edit": {
+      "*": "ask",
+      // Guardrail files: humans change these through reviewed MRs.
+      // Projects add their formatter and lint configs here.
+      ".gitlab-ci.yml": "deny",
+      "ci/**": "deny",
+      ".gitlab/**": "deny",
+      "Makefile": "deny",
+      "AGENTS.md": "deny",
+      "CODEOWNERS": "deny",
+      "kilo.json*": "deny",
+      ".kilo/**": "deny",
+      ".kilo/plans/**": "allow",
+      "detekt.yml": "deny",
+      ".editorconfig": "deny",
+      ".prettierrc*": "deny",
+      "**/.eslintrc*": "deny"
+    },
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "make check*": "allow",
+      "make format*": "allow",
+      "git push*": "deny",
+      "glab mr merge*": "deny",
+      "glab mr approve*": "deny",
+      "glab api*": "deny"
+    }
   },
-  "subagent_model": "vantage/gpt-5.6-terra"
+  "agent": {
+    // Projects adjust these test paths to their stack.
+    "test-writer": {
+      "mode": "primary",
+      "model": "vantage/gpt-5.6-sol",
+      "permission": {
+        "edit": {
+          "*": "deny",
+          "**/test/**": "allow",
+          "**/tests/**": "allow",
+          "**/androidTest/**": "allow",
+          "**/*.test.*": "allow",
+          "**/*.spec.*": "allow"
+        }
+      }
+    },
+    "implementer": {
+      "mode": "primary",
+      "model": "vantage/gpt-5.6-terra",
+      "permission": {
+        // No "*" here, so the guardrail denies above still apply.
+        "edit": {
+          "**/test/**": "deny",
+          "**/tests/**": "deny",
+          "**/androidTest/**": "deny",
+          "**/*.test.*": "deny",
+          "**/*.spec.*": "deny"
+        }
+      }
+    },
+    "reviewer": {
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "./scripts/review-inputs.sh*": "allow"
+        }
+      }
+    }
+  }
 }
