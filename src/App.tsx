@@ -1,63 +1,169 @@
 import { useState } from 'react'
 
-type Source = 'deck' | 'pm answer' | 'agent inference' | 'human edit'
-type Horizon = 'Now' | 'Next' | 'Later'
+type Source = 'agent inference' | 'source roadmap' | 'human edit'
+type HorizonName = 'Now' | 'Next' | 'Later'
 type PrototypeTheme = 'linear' | 'material3' | 'astryx'
 type ReviewState = 'Needs decision' | 'Missing input' | 'Agent suggestion'
 type Filter = 'All' | ReviewState | 'Edited'
 type RailTab = 'publish' | 'agent'
-type MetricValues = { baseline: string; current: string; goal: string }
-type Field = {
-  label: string
+type MetricKey = 'baseline' | 'current' | 'goal'
+
+type AuthoredValue = {
+  id: string
   value: string
   source: Source
   status?: ReviewState
-  metric?: MetricValues
-  recommendation?: string
 }
 
-const sourceLabels: Record<Source, string> = {
-  deck: 'From deck',
-  'pm answer': 'PM answer',
-  'agent inference': 'Agent inference',
-  'human edit': 'Edited',
+type Horizon = {
+  name: HorizonName
+  subtitle: AuthoredValue
+  purpose: AuthoredValue
+  outcome: AuthoredValue
+  assumptions: AuthoredValue[]
+  metrics: Record<MetricKey, AuthoredValue>
+  outputs: AuthoredValue[]
+  outputsNote?: AuthoredValue
 }
 
-const statusKeys: Record<ReviewState, string> = {
-  'Needs decision': 'needs-decision',
-  'Missing input': 'missing-input',
-  'Agent suggestion': 'agent-suggestion',
+type Roadmap = {
+  title: AuthoredValue
+  period: AuthoredValue
+  vision: AuthoredValue
+  problem: AuthoredValue
+  mission: AuthoredValue
+  horizons: Horizon[]
 }
 
-const horizons: Horizon[] = ['Now', 'Next', 'Later']
-
-const horizonDetails: Record<Horizon, { title: string; purpose: string }> = {
-  Now: { title: 'Establish trust', purpose: 'Make the current delivery picture reliable.' },
-  Next: { title: 'Prove the shared record', purpose: 'Replace slide handoffs with one working plan.' },
-  Later: { title: 'Scale the context', purpose: 'Connect decisions across products and quarters.' },
+type FieldRef = {
+  id: string
+  label: string
+  editLabel: string
+  location: string
+  value: string
+  source: Source
+  status?: ReviewState
+  emptyList?: { horizon: HorizonName; kind: 'assumptions' | 'outputs' }
 }
 
-const initialFields: Record<Horizon, Field[]> = {
-  Now: [
-    { label: 'Desired outcome', value: 'Give unit leaders a current, trusted delivery picture.', source: 'deck' },
-    { label: 'User problem', value: 'Leaders reconcile updates across status decks and email.', source: 'deck' },
-    { label: 'Metric', value: 'Define a measurable signal for roadmap trust.', source: 'agent inference', status: 'Agent suggestion', metric: { baseline: 'Missing input', current: 'Weekly reconciliation', goal: 'One trusted view' }, recommendation: 'Measure how often leaders use this roadmap without reconciling a slide deck.' },
-  ],
-  Next: [
-    { label: 'Desired outcome', value: 'Product teams can maintain and publish a shared roadmap without a slide handoff.', source: 'agent inference', status: 'Needs decision' },
-    { label: 'Riskiest assumption', value: 'PMs will trade presentation flexibility for a shared versioned record.', source: 'agent inference', status: 'Needs decision' },
-    { label: 'Metric', value: 'Define adoption measures for the shared roadmap.', source: 'agent inference', status: 'Missing input', metric: { baseline: 'Missing input', current: 'Missing input', goal: 'Missing input' } },
-  ],
-  Later: [
-    { label: 'Desired outcome', value: 'Roadmap changes are traceable across products and quarters.', source: 'pm answer' },
-    { label: 'Dependency', value: 'Ontology record and GitLab sync approach are not yet decided.', source: 'pm answer', status: 'Needs decision' },
-    { label: 'Output', value: 'One-slide quarterly strategy view generated from the roadmap record.', source: 'deck' },
+const inferred = (id: string, value: string): AuthoredValue => ({ id, value, source: 'agent inference', status: 'Agent suggestion' })
+const supplied = (id: string, value: string): AuthoredValue => ({ id, value, source: 'source roadmap' })
+
+const initialRoadmap: Roadmap = {
+  title: inferred('roadmap-title', 'Tactical Airspace Visibility'),
+  period: inferred('roadmap-period', 'Current roadmap'),
+  vision: inferred('context-vision', 'A shared tactical air picture where pilots, sUAS operators, planners, and other airspace effectors can see and coordinate active assets from trusted, timely data.'),
+  problem: inferred('context-problem', 'UAS launch reports, positions, and operational context are fragmented across manual workflows and disconnected tools, forcing teams to rely on voice, chat, and reconciliation for airspace awareness.'),
+  mission: supplied('context-mission', 'Increase airframe visibility for pilots, sUAS operators, and planners to enable dynamic airspace management at the tactical level.'),
+  horizons: [
+    {
+      name: 'Now',
+      subtitle: inferred('now-subtitle', 'Standardize TAK reporting'),
+      purpose: inferred('now-purpose', 'Make sUAS launches and operating areas visible across TAK without voice or chat dependency.'),
+      outcome: supplied('now-outcome', 'sUAS operations are visible across the TAK network via standardized launch reports, SAI geofencing, and CoT-based position data — enabling airspace coordination without voice/chat dependency.'),
+      assumptions: [
+        supplied('now-assumption-1', 'Operators will consistently use the automated report feature.'),
+        supplied('now-assumption-2', 'Recipients will read the reports via Geochat.'),
+      ],
+      metrics: {
+        baseline: supplied('now-metric-baseline', 'Less than 5% UAS launch visibility'),
+        current: supplied('now-metric-current', 'Less than 5% UAS launch visibility'),
+        goal: supplied('now-metric-goal', '90% of UAS launches are visible through the ATAK chat feature'),
+      },
+      outputs: [
+        supplied('now-output-1', 'Standardized Launch Reports'),
+        supplied('now-output-2', 'SAI Location Broadcasting (std CoT)'),
+        supplied('now-output-3', 'Operator AO Visualization'),
+        supplied('now-output-4', 'Role-agnostic Home Screen'),
+      ],
+    },
+    {
+      name: 'Next',
+      subtitle: inferred('next-subtitle', 'Automate the MSS air picture'),
+      purpose: inferred('next-purpose', 'Move TALON launch reports into the MSS COP without manual entry.'),
+      outcome: supplied('next-outcome', 'Brigade air planners have visibility of UAS operator launch points, area of interest (AOI), and active aircraft within MSS to support airspace awareness and planning.'),
+      assumptions: [
+        supplied('next-assumption-1', 'MSS can ingest and display UAS data and reports.'),
+        supplied('next-assumption-2', 'MSS dashboards are used to augment, not replace, existing air COP tools.'),
+      ],
+      metrics: {
+        baseline: supplied('next-metric-baseline', 'No centralized view of UAS reports or broadcast aircraft positions'),
+        current: supplied('next-metric-current', '100% of UAS Launch reports in MSS were manually inputted from TAK'),
+        goal: supplied('next-metric-goal', '100% of TALON-reported UAS launches are automatically reflected in the MSS COP with no manual entry required.'),
+      },
+      outputs: [
+        supplied('next-output-1', 'TAK-to-MSS Data Ingestion'),
+        supplied('next-output-2', 'UAS Operations Table View'),
+        supplied('next-output-3', 'UAS Operations Map View'),
+        supplied('next-output-4', 'Time-filtered TALON View'),
+      ],
+    },
+    {
+      name: 'Later',
+      subtitle: inferred('later-subtitle', 'Expose real-time UAS tracks'),
+      purpose: inferred('later-purpose', 'Give pilots and staff planners timely UAS location and flight data.'),
+      outcome: supplied('later-outcome', 'Pilots and Staff Officers have real-time visibility of UAS asset locations and flight data. Other airspace effector personas served by existing data.'),
+      assumptions: [
+        supplied('later-assumption-1', 'DIV TAK Server will be set up and functional'),
+        supplied('later-assumption-2', 'Technical/Legal feasibility of ingesting UAS PLI data into TAK'),
+        supplied('later-assumption-3', 'Connectivity methods support a low enough latency to depict an accurate picture of airborne sUAS tracks'),
+      ],
+      metrics: {
+        baseline: supplied('later-metric-baseline', 'No UAS PLI data viewable by Pilots/Staff Planners'),
+        current: supplied('later-metric-current', 'No UAS PLI data viewable by Pilots/Staff Planners'),
+        goal: supplied('later-metric-goal', '≥80% of airborne UAS assets visible in Maven'),
+      },
+      outputs: [
+        supplied('later-output-1', 'UAS PLI to TAK translation'),
+        supplied('later-output-2', 'UAS PLI TALON Track'),
+        supplied('later-output-3', 'UAS Adaptive Geofence'),
+        supplied('later-output-4', 'Layered visualization capability'),
+      ],
+      outputsNote: supplied('later-outputs-note', '(To be defined, designed, and validated)'),
+    },
   ],
 }
 
 const filters: Filter[] = ['All', 'Needs decision', 'Missing input', 'Agent suggestion', 'Edited']
-
+const metricKeys: MetricKey[] = ['baseline', 'current', 'goal']
+const sourceLabels: Record<Source, string> = { 'agent inference': 'Agent inference', 'source roadmap': 'Source roadmap', 'human edit': 'Edited' }
+const statusKeys: Record<ReviewState, string> = { 'Needs decision': 'needs-decision', 'Missing input': 'missing-input', 'Agent suggestion': 'agent-suggestion' }
 const iconProps = { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
+
+function titleCase(value: string) {
+  return value[0].toUpperCase() + value.slice(1)
+}
+
+function flattenRoadmap(roadmap: Roadmap): FieldRef[] {
+  const refs: FieldRef[] = [
+    { ...roadmap.title, label: 'Title', editLabel: 'Roadmap title', location: 'Roadmap · Title' },
+    { ...roadmap.period, label: 'Period', editLabel: 'Roadmap period', location: 'Roadmap · Period' },
+    { ...roadmap.vision, label: 'Product vision', editLabel: 'Roadmap Product vision', location: 'Roadmap · Product vision' },
+    { ...roadmap.problem, label: 'Problem statement', editLabel: 'Roadmap Problem statement', location: 'Roadmap · Problem statement' },
+    { ...roadmap.mission, label: 'Mission impact', editLabel: 'Mission impact', location: 'Roadmap · Mission impact' },
+  ]
+
+  roadmap.horizons.forEach((horizon) => {
+    refs.push(
+      { ...horizon.subtitle, label: 'Subtitle', editLabel: `${horizon.name} Subtitle`, location: `${horizon.name} · Subtitle` },
+      { ...horizon.purpose, label: 'Purpose', editLabel: `${horizon.name} Purpose`, location: `${horizon.name} · Purpose` },
+      { ...horizon.outcome, label: 'Desired outcome', editLabel: `${horizon.name} Desired outcome`, location: `${horizon.name} · Desired outcome` },
+    )
+    if (horizon.assumptions.length) {
+      horizon.assumptions.forEach((item, index) => refs.push({ ...item, label: `Assumption ${index + 1}`, editLabel: `${horizon.name} Assumption ${index + 1}`, location: `${horizon.name} · Riskiest assumptions · ${index + 1}` }))
+    } else {
+      refs.push({ id: `${horizon.name.toLowerCase()}-assumptions-empty`, value: '', source: 'human edit', status: 'Missing input', label: 'Riskiest assumptions', editLabel: `${horizon.name} Riskiest assumptions`, location: `${horizon.name} · Riskiest assumptions`, emptyList: { horizon: horizon.name, kind: 'assumptions' } })
+    }
+    metricKeys.forEach((key) => refs.push({ ...horizon.metrics[key], label: titleCase(key), editLabel: `${horizon.name} Metric ${titleCase(key)}`, location: `${horizon.name} · Metric · ${titleCase(key)}` }))
+    if (horizon.outputs.length) {
+      horizon.outputs.forEach((item, index) => refs.push({ ...item, label: `Output ${index + 1}`, editLabel: `${horizon.name} Output ${index + 1}`, location: `${horizon.name} · Outputs · ${index + 1}` }))
+    } else {
+      refs.push({ id: `${horizon.name.toLowerCase()}-outputs-empty`, value: '', source: 'human edit', status: 'Missing input', label: 'Outputs', editLabel: `${horizon.name} Outputs`, location: `${horizon.name} · Outputs`, emptyList: { horizon: horizon.name, kind: 'outputs' } })
+    }
+    if (horizon.outputsNote) refs.push({ ...horizon.outputsNote, label: 'Outputs note', editLabel: `${horizon.name} Outputs note`, location: `${horizon.name} · Outputs · Note` })
+  })
+  return refs
+}
 
 function StatusIcon({ status }: { status?: ReviewState }) {
   if (status === 'Needs decision') return <svg {...iconProps}><path d="M12 3l9 9-9 9-9-9z" /></svg>
@@ -74,105 +180,209 @@ function PanelIcon({ direction }: { direction: 'open' | 'close' }) {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d={direction === 'close' ? 'M15 4v16M9 10l2 2-2 2' : 'M15 4v16M11 10l-2 2 2 2'} /></svg>
 }
 
+function FieldEditor({ field, draftValue, onSave, onCancel, rows = 3 }: {
+  field: FieldRef
+  draftValue: string
+  onSave: (value: string) => void
+  onCancel: () => void
+  rows?: number
+}) {
+  const [value, setValue] = useState(draftValue)
+
+  return <div className="edit-area">
+    <textarea autoFocus aria-label={`Editing ${field.editLabel}`} value={value} onChange={(event) => setValue(event.target.value)} rows={rows} />
+    <div><button className="button small" onClick={() => onSave(value)} aria-label={`Save ${field.editLabel}`}>Save</button><button className="inline-action" onClick={onCancel}>Cancel</button></div>
+  </div>
+}
+
 function App() {
   const [prototypeTheme, setPrototypeTheme] = useState<PrototypeTheme>('linear')
   const [isDarkMode, setIsDarkMode] = useState(false)
-  const [fields, setFields] = useState(initialFields)
+  const [roadmap, setRoadmap] = useState(initialRoadmap)
   const [filter, setFilter] = useState<Filter>('All')
   const [editing, setEditing] = useState<string | null>(null)
   const [draftValue, setDraftValue] = useState('')
   const [railOpen, setRailOpen] = useState(true)
   const [railTab, setRailTab] = useState<RailTab>('publish')
-  const [agentCanApply, setAgentCanApply] = useState(false)
-  const [challengeResolved, setChallengeResolved] = useState(false)
-  const [suggestionDismissed, setSuggestionDismissed] = useState(false)
+  const [selectedId, setSelectedId] = useState('roadmap-title')
   const [changeNote, setChangeNote] = useState('')
-  const [showStrategy, setShowStrategy] = useState(false)
+  const [acceptedCount, setAcceptedCount] = useState(0)
+  const [nextId, setNextId] = useState(1)
 
-  const allFields = horizons.flatMap((horizon) => fields[horizon].map((field, index) => ({ horizon, index, field })))
-  const unresolved = allFields.filter(({ field }) => field.status)
+  const allFields = flattenRoadmap(roadmap)
+  const unresolved = allFields.filter((field) => field.status)
+  const selected = allFields.find((field) => field.id === selectedId) ?? unresolved[0] ?? allFields[0]
   const unresolvedCount = unresolved.length
-  const missingCount = allFields.filter(({ field }) => field.status === 'Missing input').length
-  const decisionCount = allFields.filter(({ field }) => field.status === 'Needs decision').length
-  const suggestionCount = allFields.filter(({ field }) => field.status === 'Agent suggestion').length
-  const editedCount = allFields.filter(({ field }) => field.source === 'human edit').length
   const readyCount = allFields.length - unresolvedCount
   const hasNote = Boolean(changeNote.trim())
   const canPublish = unresolvedCount === 0 && hasNote
-  const filterCounts: Record<Filter, number> = { All: allFields.length, 'Needs decision': decisionCount, 'Missing input': missingCount, 'Agent suggestion': suggestionCount, Edited: editedCount }
-  const matchingCount = allFields.filter(({ field }) => matchesFilter(field)).length
 
-  const headline = unresolvedCount
-    ? `${unresolvedCount} ${unresolvedCount === 1 ? 'item' : 'items'} to resolve before publishing`
-    : hasNote ? 'Ready to publish' : 'Add a change note to publish'
-  const publishReason = unresolvedCount
-    ? `Resolve ${unresolvedCount} ${unresolvedCount === 1 ? 'item' : 'items'}${hasNote ? '' : ' and add a change note'} to publish.`
-    : hasNote ? 'All required work is complete.' : 'The roadmap is resolved. Add a change note to publish.'
-
-  function matchesFilter(field: Field) {
+  function matchesFilter(field: FieldRef) {
     if (filter === 'All') return true
     if (filter === 'Edited') return field.source === 'human edit'
     return field.status === filter
   }
 
-  function beginEdit(key: string, value: string) {
-    setEditing(key)
-    setDraftValue(value)
+  const counts: Record<Filter, number> = {
+    All: allFields.length,
+    'Needs decision': allFields.filter((field) => field.status === 'Needs decision').length,
+    'Missing input': allFields.filter((field) => field.status === 'Missing input').length,
+    'Agent suggestion': allFields.filter((field) => field.status === 'Agent suggestion').length,
+    Edited: allFields.filter((field) => field.source === 'human edit').length,
+  }
+  const matchingCount = allFields.filter(matchesFilter).length
+  const headline = unresolvedCount ? `${unresolvedCount} ${unresolvedCount === 1 ? 'item' : 'items'} to resolve before publishing` : hasNote ? 'Ready to publish' : 'Add a change note to publish'
+  const publishReason = unresolvedCount
+    ? `Resolve ${unresolvedCount} ${unresolvedCount === 1 ? 'item' : 'items'}${hasNote ? '' : ' and add a change note'} to publish.`
+    : hasNote ? 'All required work is complete.' : 'The roadmap is resolved. Add a change note to publish.'
+
+  function updateValue(id: string, updater: (value: AuthoredValue) => AuthoredValue) {
+    const update = (value: AuthoredValue) => value.id === id ? updater(value) : value
+    setRoadmap((current) => ({
+      ...current,
+      title: update(current.title),
+      period: update(current.period),
+      vision: update(current.vision),
+      problem: update(current.problem),
+      mission: update(current.mission),
+      horizons: current.horizons.map((horizon) => ({
+        ...horizon,
+        subtitle: update(horizon.subtitle),
+        purpose: update(horizon.purpose),
+        outcome: update(horizon.outcome),
+        assumptions: horizon.assumptions.map(update),
+        metrics: { baseline: update(horizon.metrics.baseline), current: update(horizon.metrics.current), goal: update(horizon.metrics.goal) },
+        outputs: horizon.outputs.map(update),
+        outputsNote: horizon.outputsNote ? update(horizon.outputsNote) : undefined,
+      })),
+    }))
   }
 
-  function saveField(horizon: Horizon, index: number) {
-    setFields((current) => ({
-      ...current,
-      [horizon]: current[horizon].map((field, fieldIndex) => fieldIndex === index
-        ? { ...field, value: draftValue, source: 'human edit', status: undefined, recommendation: undefined }
-        : field),
-    }))
+  function beginEdit(field: FieldRef) {
+    setEditing(field.id)
+    setDraftValue(field.value)
+  }
+
+  function saveField(field: FieldRef, value: string) {
+    updateValue(field.id, (current) => ({ ...current, value, source: 'human edit', status: value.trim() ? undefined : 'Missing input' }))
     setEditing(null)
   }
 
-  function applySuggestion() {
-    if (!agentCanApply) return
-    setFields((current) => ({
-      ...current,
-      Next: current.Next.map((field) => field.label === 'Desired outcome'
-        ? { ...field, value: 'Product teams publish a trusted, versioned roadmap that aligns delivery decisions to mission outcomes.', source: 'agent inference', status: 'Needs decision' }
-        : field),
-    }))
+  function acceptField(field: FieldRef) {
+    updateValue(field.id, (current) => ({ ...current, status: undefined }))
+    setAcceptedCount((count) => count + 1)
   }
 
-  function openRail(tab: RailTab) {
+  function addItem(horizonName: HorizonName, kind: 'assumptions' | 'outputs') {
+    const singular = kind === 'assumptions' ? 'assumption' : 'output'
+    const id = `${horizonName.toLowerCase()}-${singular}-new-${nextId}`
+    setNextId((value) => value + 1)
+    setRoadmap((current) => ({ ...current, horizons: current.horizons.map((horizon) => horizon.name === horizonName ? { ...horizon, [kind]: [...horizon[kind], { id, value: '', source: 'human edit', status: 'Missing input' }] } : horizon) }))
+    setEditing(id)
+    setDraftValue('')
+  }
+
+  function removeItem(horizonName: HorizonName, kind: 'assumptions' | 'outputs', id: string) {
+    setRoadmap((current) => ({ ...current, horizons: current.horizons.map((horizon) => horizon.name === horizonName ? { ...horizon, [kind]: horizon[kind].filter((item) => item.id !== id) } : horizon) }))
+    if (editing === id) setEditing(null)
+  }
+
+  function openReview(field: FieldRef) {
+    setSelectedId(field.id)
     setRailOpen(true)
-    setRailTab(tab)
+    setRailTab('agent')
+  }
+
+  function goToField(field: FieldRef) {
+    setFilter(field.status ?? 'All')
+    openReview(field)
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`field-${field.id}`)
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      target?.querySelector<HTMLElement>('.field-focus')?.focus({ preventScroll: true })
+    })
   }
 
   function focusBlockers() {
-    openRail('publish')
-    requestAnimationFrame(() => {
-      const target = unresolvedCount ? document.querySelector<HTMLElement>('.blocker-list button') : document.querySelector<HTMLElement>('#change-note')
-      target?.focus()
-    })
+    setRailOpen(true)
+    setRailTab('publish')
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(unresolvedCount ? '.blocker-list button' : '#change-note')?.focus())
   }
 
-  function goToField(horizon: Horizon, index: number, status: ReviewState) {
-    setFilter(status)
-    requestAnimationFrame(() => {
-      const card = document.getElementById(`field-${horizon}-${index}`)
-      card?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      card?.querySelector<HTMLElement>('.edit-button')?.focus({ preventScroll: true })
-    })
+  function ValueActions({ field, compact = false }: { field: FieldRef; compact?: boolean }) {
+    return <div className={`value-actions ${compact ? 'compact' : ''}`}>
+      {field.status === 'Agent suggestion' && <button className="inline-action accept-action" onClick={() => acceptField(field)} aria-label={`Accept ${field.editLabel}`}>Accept</button>}
+      {field.status && <button className="inline-action review-action" onClick={() => openReview(field)} aria-label={`Review ${field.editLabel}`}>Review</button>}
+      <button className="edit-button field-focus" aria-label={`Edit ${field.editLabel}`} title="Edit" onClick={() => beginEdit(field)}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+      </button>
+    </div>
   }
 
-  // Cards are laid out row-major so every row of the board shares one height across Now, Next and Later.
-  const rowCount = Math.max(...horizons.map((horizon) => fields[horizon].length))
-  const boardCards = Array.from({ length: rowCount }, (_, row) => horizons.map((horizon) => ({ horizon, row }))).flat()
+  function Meta({ field }: { field: FieldRef }) {
+    return <div className="field-meta"><span className="provenance">{sourceLabels[field.source]}</span>{field.status ? <StatusBadge status={field.status} /> : <span className="ready-state"><StatusIcon />Ready</span>}</div>
+  }
+
+  function ScalarCard({ field, className = '' }: { field: FieldRef; className?: string }) {
+    const dimmed = !matchesFilter(field)
+    return <article id={`field-${field.id}`} className={`roadmap-field ${className} ${editing === field.id ? 'editing' : ''}`} data-status={field.status ? statusKeys[field.status] : 'ready'} data-dimmed={dimmed || undefined} aria-label={field.editLabel}>
+      <div className="field-heading"><h3>{field.label}</h3><ValueActions field={field} /></div>
+      {editing === field.id ? <FieldEditor field={field} draftValue={draftValue} onSave={(value) => saveField(field, value)} onCancel={() => setEditing(null)} /> : <p className={`field-value ${field.value.trim() ? '' : 'missing-value'}`}>{field.value.trim() || 'Missing input'}</p>}
+      {editing !== field.id && <Meta field={field} />}
+    </article>
+  }
+
+  function ListCard({ horizon, kind }: { horizon: Horizon; kind: 'assumptions' | 'outputs' }) {
+    const items = horizon[kind]
+    const label = kind === 'assumptions' ? 'Riskiest assumptions' : 'Outputs'
+    const singular = kind === 'assumptions' ? 'Assumption' : 'Output'
+    const refs = allFields.filter((field) => items.some((item) => item.id === field.id))
+    const emptyRef = allFields.find((field) => field.emptyList?.horizon === horizon.name && field.emptyList.kind === kind)
+    const relevant = items.length ? refs : emptyRef ? [emptyRef] : []
+    const dimmed = !relevant.some(matchesFilter)
+    return <article id={emptyRef ? `field-${emptyRef.id}` : undefined} className={`roadmap-field list-card ${horizon.name === 'Later' && kind === 'outputs' ? 'later-output-card' : ''}`} data-dimmed={dimmed || undefined} aria-label={`${horizon.name} ${label}`}>
+      <div className="field-heading"><h3>{label}</h3><button className="inline-action add-action field-focus" onClick={() => addItem(horizon.name, kind)} aria-label={`Add ${horizon.name} ${singular}`}>Add item</button></div>
+      {items.length ? <ol className="authored-list">{items.map((item, index) => {
+        const field = refs.find((candidate) => candidate.id === item.id)!
+        return <li id={`field-${field.id}`} key={field.id} data-status={field.status ? statusKeys[field.status] : 'ready'} data-dimmed={!matchesFilter(field) || undefined}>
+          {editing === field.id ? <FieldEditor field={field} draftValue={draftValue} onSave={(value) => saveField(field, value)} onCancel={() => setEditing(null)} rows={2} /> : <><span className={field.value.trim() ? '' : 'missing-value'}>{field.value.trim() || 'Missing input'}</span><div className="list-actions"><ValueActions field={field} compact /><button className="edit-button remove-action" onClick={() => removeItem(horizon.name, kind, field.id)} aria-label={`Remove ${horizon.name} ${singular} ${index + 1}`}>×</button></div></>}
+          {editing !== field.id && <Meta field={field} />}
+        </li>
+      })}</ol> : <div className="empty-list"><p>No {kind} yet.</p>{emptyRef && <><StatusBadge status="Missing input" /><button className="inline-action review-action" onClick={() => openReview(emptyRef)}>Review</button></>}</div>}
+      {horizon.outputsNote && kind === 'outputs' && (() => {
+        const note = allFields.find((field) => field.id === horizon.outputsNote!.id)!
+        return <div id={`field-${note.id}`} className="outputs-note" data-dimmed={!matchesFilter(note) || undefined}>
+          <div className="note-heading"><span>Note</span><ValueActions field={note} compact /></div>
+          {editing === note.id ? <FieldEditor field={note} draftValue={draftValue} onSave={(value) => saveField(note, value)} onCancel={() => setEditing(null)} rows={2} /> : <p className={note.value.trim() ? '' : 'missing-value'}>{note.value.trim() || 'Missing input'}</p>}
+          {editing !== note.id && <Meta field={note} />}
+        </div>
+      })()}
+    </article>
+  }
+
+  function MetricCard({ horizon }: { horizon: Horizon }) {
+    const refs = metricKeys.map((key) => allFields.find((field) => field.id === horizon.metrics[key].id)!)
+    const dimmed = !refs.some(matchesFilter)
+    return <article className="roadmap-field metric-card" data-dimmed={dimmed || undefined} aria-label={`${horizon.name} Metrics`} role="article">
+      <div className="field-heading"><h3>Metrics</h3></div>
+      <div className="metric-grid" role="group" aria-label={`${horizon.name} Metrics`}>
+        {refs.map((field) => <div id={`field-${field.id}`} className="metric-row" key={field.id} data-status={field.status ? statusKeys[field.status] : 'ready'} data-dimmed={!matchesFilter(field) || undefined}>
+          <div className="metric-heading"><span>{field.label}</span><ValueActions field={field} compact /></div>
+          {editing === field.id ? <FieldEditor field={field} draftValue={draftValue} onSave={(value) => saveField(field, value)} onCancel={() => setEditing(null)} rows={2} /> : <p className={field.value.trim() ? '' : 'missing-value'}>{field.value.trim() || 'Missing input'}</p>}
+          {editing !== field.id && <Meta field={field} />}
+        </div>)}
+      </div>
+    </article>
+  }
+
+  const identityRefs = allFields.slice(0, 2)
+  const contextRefs = allFields.slice(2, 5)
 
   return <main className={`app-shell ${prototypeTheme}`} data-astryx-theme={prototypeTheme === 'astryx' ? 'stone' : undefined} data-theme={isDarkMode ? 'dark' : 'light'}>
     <header className="topbar">
       <div className="brand"><span className="brand-mark">R</span><span>Roadmaps</span><span className="brand-divider" aria-hidden="true">/</span><span className="topbar-context">1st SFC · Team Boardroom</span><span className="live-dot" aria-hidden="true" /><span className="topbar-context">Local session</span></div>
       <div className="topbar-actions">
-        <nav className="prototype-switcher" aria-label="Design system prototypes">
-          {(['linear', 'material3', 'astryx'] as PrototypeTheme[]).map((theme) => <button key={theme} className={prototypeTheme === theme ? 'active' : ''} aria-current={prototypeTheme === theme ? 'page' : undefined} onClick={() => setPrototypeTheme(theme)}>{theme === 'material3' ? 'Material 3' : theme[0].toUpperCase() + theme.slice(1)}</button>)}
-        </nav>
+        <nav className="prototype-switcher" aria-label="Design system prototypes">{(['linear', 'material3', 'astryx'] as PrototypeTheme[]).map((theme) => <button key={theme} className={prototypeTheme === theme ? 'active' : ''} aria-current={prototypeTheme === theme ? 'page' : undefined} onClick={() => setPrototypeTheme(theme)}>{theme === 'material3' ? 'Material 3' : titleCase(theme)}</button>)}</nav>
         <button className="mode-toggle" onClick={() => setIsDarkMode((current) => !current)}>{isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}</button>
       </div>
     </header>
@@ -181,144 +391,61 @@ function App() {
       <div className="workspace">
         <section className="workspace-header">
           <div className="workspace-identity">
-            <span className="workspace-context">Q1 2027 roadmap</span>
-            <h1>Mission Enablement</h1>
-            <p className="mono">Draft v0.3 · Saved just now</p>
+            <div id={`field-${identityRefs[1].id}`} className="identity-period" data-dimmed={!matchesFilter(identityRefs[1]) || undefined}>
+              {editing === identityRefs[1].id ? <FieldEditor field={identityRefs[1]} draftValue={draftValue} onSave={(value) => saveField(identityRefs[1], value)} onCancel={() => setEditing(null)} rows={1} /> : <><span className={identityRefs[1].value.trim() ? 'workspace-context' : 'workspace-context missing-value'}>{identityRefs[1].value.trim() || 'Missing input'}</span><ValueActions field={identityRefs[1]} compact /></>}
+            </div>
+            <div id={`field-${identityRefs[0].id}`} className="identity-title" data-dimmed={!matchesFilter(identityRefs[0]) || undefined}>
+              {editing === identityRefs[0].id ? <FieldEditor field={identityRefs[0]} draftValue={draftValue} onSave={(value) => saveField(identityRefs[0], value)} onCancel={() => setEditing(null)} rows={1} /> : <><h1>{identityRefs[0].value.trim() || 'Missing input'}</h1><ValueActions field={identityRefs[0]} compact /></>}
+            </div>
+            <p className="mono">Draft v0.1 · Saved in this session</p>
           </div>
           <div className="publication-status">
-            <div className="publication-copy">
-              <strong>{headline}</strong>
-              <div className="readiness-meter">
-                <span className="meter-track" aria-hidden="true"><span className="meter-fill" style={{ width: `${Math.round((readyCount / allFields.length) * 100)}%` }} /></span>
-                <span className="mono">{readyCount}/{allFields.length} ready</span>
-              </div>
-            </div>
-            <div className="header-actions">
-              <button className="button secondary" aria-expanded={showStrategy} onClick={() => setShowStrategy(!showStrategy)}>Strategy view</button>
-              {!canPublish && <button className="button secondary" onClick={focusBlockers}>{unresolvedCount ? 'View blocking items' : 'Add change note'}</button>}
-            </div>
-            {showStrategy && <section className="strategy-card" aria-label="Strategy view"><strong>Next quarter strategy</strong><p>Establish a shared, versioned roadmap record so teams can make delivery decisions from current context.</p><button className="inline-action" onClick={() => setShowStrategy(false)}>Close</button></section>}
+            <div className="publication-copy"><strong>{headline}</strong><div className="readiness-meter"><span className="meter-track" aria-hidden="true"><span className="meter-fill" style={{ width: `${Math.round((readyCount / allFields.length) * 100)}%` }} /></span><span className="mono">{readyCount}/{allFields.length} ready</span></div>{acceptedCount > 0 && <span className="accepted-count">{acceptedCount} inferred {acceptedCount === 1 ? 'value' : 'values'} accepted</span>}</div>
+            {!canPublish && <button className="button secondary" onClick={focusBlockers}>{unresolvedCount ? 'View blocking items' : 'Add change note'}</button>}
           </div>
         </section>
 
-        <section className="resolution-queue" aria-label="Filter roadmap items">
-          <div className="filter-row" role="group" aria-label="Filter roadmap items">
-            {filters.map((item) => <button key={item} className={filter === item ? 'active' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}<span>{filterCounts[item]}</span></button>)}
-          </div>
-          {filter !== 'All' && <p className="filter-hint" role="status">Showing {matchingCount} of {allFields.length} · others dimmed</p>}
-        </section>
+        <section className="resolution-queue" aria-label="Filter roadmap items"><div className="filter-row" role="group" aria-label="Filter roadmap items">{filters.map((item) => <button key={item} className={filter === item ? 'active' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}<span>{counts[item]}</span></button>)}</div>{filter !== 'All' && <p className="filter-hint" role="status">Showing {matchingCount} of {allFields.length} · others dimmed</p>}</section>
 
         <section className="editor-panel" aria-label="Roadmap editor">
-          <div className="context-strip">
-            <section className="recommendation" aria-labelledby="recommendation-title">
-              <span className="context-label">PM recommendation</span>
-              <h2 id="recommendation-title">Persevere</h2>
-              <p>Continue building the shared roadmap record while validating adoption with the pilot cohort.</p>
-            </section>
-            <section className="mission" aria-labelledby="mission-title">
-              <div className="context-label-row"><h2 id="mission-title" className="context-label">Mission impact</h2><span className="provenance">From deck</span></div>
-              <p>Improve how product teams communicate intent, evidence, and delivery tradeoffs across the organization.</p>
-            </section>
+          <div className="context-grid">
+            <ScalarCard field={contextRefs[0]} className="vision-card" />
+            <ScalarCard field={contextRefs[1]} />
+            <ScalarCard field={contextRefs[2]} />
           </div>
-
           <div className="roadmap-board" aria-label="Now Next Later roadmap" role="group">
-            {horizons.map((horizon) => {
-              const open = fields[horizon].filter((field) => field.status).length
-              return <div className="horizon-head" key={horizon} data-horizon={horizon}>
-                <div className="horizon-title"><h2>{horizon}</h2><span className="horizon-name">{horizonDetails[horizon].title}</span>{open > 0 && <span className="horizon-count">{open} open</span>}</div>
-                <p>{horizonDetails[horizon].purpose}</p>
-              </div>
-            })}
-
-            {boardCards.map(({ horizon, row }) => {
-              const field = fields[horizon][row]
-              if (!field) return <div key={`${horizon}-${row}`} className="board-gap" aria-hidden="true" />
-              const key = `${horizon}-${row}`
-              const isEditing = editing === key
-              const dimmed = !matchesFilter(field)
-              return <article
-                id={`field-${key}`}
-                className={`roadmap-field ${field.label === 'Desired outcome' ? 'outcome' : ''} ${isEditing ? 'editing' : ''}`}
-                key={key}
-                data-horizon={horizon}
-                data-status={field.status ? statusKeys[field.status] : 'ready'}
-                data-dimmed={dimmed || undefined}
-                aria-label={`${horizon} ${field.label}`}
-              >
-                <div className="field-heading">
-                  <h3>{field.label}</h3>
-                  <button className="edit-button" aria-label={`Edit ${horizon} ${field.label}`} title="Edit" onClick={() => beginEdit(key, field.value)}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
-                  </button>
-                </div>
-                {isEditing ? <div className="edit-area">
-                  <textarea autoFocus aria-label={`Editing ${horizon} ${field.label}`} value={draftValue} onChange={(event) => setDraftValue(event.target.value)} rows={3} />
-                  <div><button className="button small" onClick={() => saveField(horizon, row)}>Save</button><button className="inline-action" onClick={() => setEditing(null)}>Cancel</button></div>
-                </div>
-                  : field.metric ? <dl className="metric-grid">
-                    {Object.entries(field.metric).map(([label, value]) => <div key={label}><dt>{label[0].toUpperCase() + label.slice(1)}</dt><dd className={value === 'Missing input' ? 'missing-value' : ''} title={value}>{value}</dd></div>)}
-                    {field.recommendation && <div className="inline-recommendation">
-                      <p title={field.recommendation}><span>Agent:</span> {field.recommendation}</p>
-                      <button onClick={() => openRail('agent')}>Review</button>
-                    </div>}
-                  </dl>
-                    : <p className="field-value" title={field.value}>{field.value}</p>}
-                {!isEditing && <div className="field-meta">
-                  <span className="provenance">{sourceLabels[field.source]}</span>
-                  {field.status ? <StatusBadge status={field.status} /> : <span className="ready-state"><StatusIcon />Ready</span>}
-                </div>}
-              </article>
+            {roadmap.horizons.map((horizon) => {
+              const subtitle = allFields.find((field) => field.id === horizon.subtitle.id)!
+              const purpose = allFields.find((field) => field.id === horizon.purpose.id)!
+              const outcome = allFields.find((field) => field.id === horizon.outcome.id)!
+              const open = allFields.filter((field) => field.location.startsWith(`${horizon.name} ·`) && field.status).length
+              return <section className="horizon-column" key={horizon.name} aria-labelledby={`horizon-${horizon.name}`}>
+                <header className="horizon-head">
+                  <div className="horizon-title"><h2 id={`horizon-${horizon.name}`}>{horizon.name}</h2>{open > 0 && <span className="horizon-count">{open} open</span>}</div>
+                  <div id={`field-${subtitle.id}`} className="horizon-authored" data-dimmed={!matchesFilter(subtitle) || undefined}>{editing === subtitle.id ? <FieldEditor field={subtitle} draftValue={draftValue} onSave={(value) => saveField(subtitle, value)} onCancel={() => setEditing(null)} rows={1} /> : <><strong>{subtitle.value.trim() || 'Missing input'}</strong><ValueActions field={subtitle} compact /></>}</div>
+                  <div id={`field-${purpose.id}`} className="horizon-authored purpose" data-dimmed={!matchesFilter(purpose) || undefined}>{editing === purpose.id ? <FieldEditor field={purpose} draftValue={draftValue} onSave={(value) => saveField(purpose, value)} onCancel={() => setEditing(null)} rows={2} /> : <><p>{purpose.value.trim() || 'Missing input'}</p><ValueActions field={purpose} compact /></>}</div>
+                </header>
+                <ScalarCard field={outcome} className="outcome" />
+                <ListCard horizon={horizon} kind="assumptions" />
+                <MetricCard horizon={horizon} />
+                <ListCard horizon={horizon} kind="outputs" />
+              </section>
             })}
           </div>
         </section>
       </div>
 
       {railOpen ? <aside className="review-rail" aria-label="Review and publish">
-        <div className="rail-tabs">
-          <div role="tablist" aria-label="Review panel">
-            <button role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected={railTab === 'publish'} onClick={() => setRailTab('publish')}>Publish checklist</button>
-            <button role="tab" id="tab-agent" aria-controls="panel-agent" aria-selected={railTab === 'agent'} onClick={() => setRailTab('agent')}>Agent review <span className="tab-count">{suggestionCount + decisionCount}</span></button>
-          </div>
-          <button className="icon-button" aria-label="Collapse review panel" onClick={() => setRailOpen(false)}><PanelIcon direction="close" /></button>
-        </div>
-
+        <div className="rail-tabs"><div role="tablist" aria-label="Review panel"><button role="tab" id="tab-publish" aria-controls="panel-publish" aria-selected={railTab === 'publish'} onClick={() => setRailTab('publish')}>Publish checklist</button><button role="tab" id="tab-agent" aria-controls="panel-agent" aria-selected={railTab === 'agent'} onClick={() => setRailTab('agent')}>Agent review <span className="tab-count">{unresolvedCount}</span></button></div><button className="icon-button" aria-label="Collapse review panel" onClick={() => setRailOpen(false)}><PanelIcon direction="close" /></button></div>
         {railTab === 'publish' ? <div className="rail-body" role="tabpanel" id="panel-publish" aria-labelledby="tab-publish">
-          <div className="rail-heading">
-            <h2>{unresolvedCount ? `${unresolvedCount} ${unresolvedCount === 1 ? 'item blocks' : 'items block'} publishing` : 'No blocking items'}</h2>
-            <p>{unresolvedCount ? 'Select an item to jump to it on the board.' : 'Every roadmap item is resolved.'}</p>
-          </div>
-          {unresolvedCount > 0 && <ul className="blocker-list">
-            {unresolved.map(({ horizon, index, field }) => <li key={`${horizon}-${index}`}>
-              <button onClick={() => goToField(horizon, index, field.status!)}>
-                <span className={`status-icon ${statusKeys[field.status!]}`}><StatusIcon status={field.status} /></span>
-                <span><strong>{horizon} · {field.label}</strong><span>{field.status}</span></span>
-              </button>
-            </li>)}
-          </ul>}
-          <div className="publish-note">
-            <label htmlFor="change-note"><span>Change note</span><span className="required">Required</span></label>
-            <textarea id="change-note" value={changeNote} onChange={(event) => setChangeNote(event.target.value)} placeholder="What changed in this version, and why?" rows={4} />
-          </div>
-          <div className="publish-footer">
-            <button className="button publish" disabled={!canPublish} aria-describedby="publish-reason">Publish version</button>
-            <p id="publish-reason">{publishReason}</p>
-          </div>
-        </div>
-          : <div className="rail-body" role="tabpanel" id="panel-agent" aria-labelledby="tab-agent">
-            <div className="agent-priority"><span>Highest priority · Next</span><strong>Define a measurable end state for the Next outcome.</strong></div>
-            <div className="conversation">
-              <article className="message"><div className="message-meta"><span className="agent-icon" aria-hidden="true">D</span><strong>Director</strong><time>Now</time></div><p>The <strong>Next</strong> outcome needs a measurable end state, not a list of features.</p></article>
-              <article className="message"><div className="message-meta"><span className="agent-icon" aria-hidden="true">P</span><strong>Product</strong></div><p>What behavior will tell us this roadmap replaced the slide handoff?</p>{!challengeResolved && <button className="button small" onClick={() => setChallengeResolved(true)}>Decision made</button>}</article>
-              {challengeResolved && <div className="decision-record"><strong>Decision recorded</strong><p>PM will define a measure before publishing.</p></div>}
-              {!suggestionDismissed && <article className="suggestion"><strong>Suggested revision · Next outcome</strong><p>Product teams publish a trusted, versioned roadmap that aligns delivery decisions to mission outcomes.</p><div><button className="button small" onClick={applySuggestion} disabled={!agentCanApply} aria-describedby={agentCanApply ? undefined : 'apply-reason'}>Apply to draft</button><button className="inline-action" onClick={() => setSuggestionDismissed(true)}>Dismiss</button></div>{!agentCanApply && <small id="apply-reason">Turn on agent changes below to apply.</small>}</article>}
-            </div>
-            <label className="agent-permission"><input type="checkbox" checked={agentCanApply} onChange={(event) => setAgentCanApply(event.target.checked)} /><span><strong>Allow agent changes</strong><small>Agents can apply suggestions to fields you have not edited.</small></span></label>
-            <div className="composer"><input aria-label="Message agent team" placeholder="Reply to the team…" /><button aria-label="Send message"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button></div>
-          </div>}
-      </aside> : <aside className="review-rail collapsed" aria-label="Review and publish (collapsed)">
-        <button className="icon-button" aria-label={`Open review panel, ${unresolvedCount} items block publishing`} onClick={() => setRailOpen(true)}><PanelIcon direction="open" /></button>
-        {unresolvedCount > 0 && <span className="rail-count">{unresolvedCount}</span>}
-      </aside>}
+          <div className="rail-heading"><h2>{unresolvedCount ? `${unresolvedCount} ${unresolvedCount === 1 ? 'item blocks' : 'items block'} publishing` : 'No blocking items'}</h2><p>{unresolvedCount ? 'Select an item to review it and jump to its field.' : 'Every authored roadmap value is resolved.'}</p></div>
+          {unresolvedCount > 0 && <ul className="blocker-list">{unresolved.map((field) => <li key={field.id}><button onClick={() => goToField(field)}><span className={`status-icon ${statusKeys[field.status!]}`}><StatusIcon status={field.status} /></span><span><strong>{field.location}</strong><span>{field.status}</span></span></button></li>)}</ul>}
+          <div className="publish-note"><label htmlFor="change-note"><span>Change note</span><span className="required">Required</span></label><textarea id="change-note" value={changeNote} onChange={(event) => setChangeNote(event.target.value)} placeholder="What changed in this version, and why?" rows={4} /></div>
+          <div className="publish-footer"><button className="button publish" disabled={!canPublish} aria-describedby="publish-reason">Publish version</button><p id="publish-reason">{publishReason}</p></div>
+        </div> : <div className="rail-body agent-review" role="tabpanel" id="panel-agent" aria-labelledby="tab-agent">
+          {selected ? <><div className="rail-heading"><span className="selected-location">{selected.location}</span><h2>{selected.label}</h2></div><div className="selected-field"><p className={selected.value.trim() ? '' : 'missing-value'}>{selected.value.trim() || (selected.emptyList ? `No ${selected.emptyList.kind} yet.` : 'Missing input')}</p><dl><div><dt>Provenance</dt><dd>{sourceLabels[selected.source]}</dd></div><div><dt>Status</dt><dd>{selected.status ?? 'Ready'}</dd></div></dl></div><div className="agent-review-actions">{selected.status === 'Agent suggestion' && <button className="button" onClick={() => acceptField(selected)} aria-label={`Accept ${selected.label}`}>Accept suggestion</button>}{!selected.emptyList && <button className="button secondary" onClick={() => beginEdit(selected)}>Edit field</button>}{selected.emptyList && <button className="button secondary" onClick={() => addItem(selected.emptyList!.horizon, selected.emptyList!.kind)}>Add item</button>}</div></> : <div className="rail-heading"><h2>No field selected</h2><p>Select Review on an unresolved field.</p></div>}
+        </div>}
+      </aside> : <aside className="review-rail collapsed" aria-label="Review and publish (collapsed)"><button className="icon-button" aria-label={`Open review panel, ${unresolvedCount} items block publishing`} onClick={() => setRailOpen(true)}><PanelIcon direction="open" /></button>{unresolvedCount > 0 && <span className="rail-count">{unresolvedCount}</span>}</aside>}
     </div>
   </main>
 }
